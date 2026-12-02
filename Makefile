@@ -107,8 +107,16 @@ LIB_SOURCES := \
 LIB_OBJECTS := \
 	$(patsubst %.c,$(LIB_BUILD_DIR)/%.o,$(LIB_SOURCES))
 
+# Additional compiler options for the sources archived into libtrustedlo.a.
+# Embedders use this to match constraints imposed by the component that links
+# the library. For example, a Microkit PD that does not save FP/SIMD state can
+# build the library with:
+#
+#     make TXLO_EXTRA_CFLAGS=-mgeneral-regs-only ...
+#
 LIB_CFLAGS := \
 	$(ARCH_CFLAGS) \
+	$(TXLO_EXTRA_CFLAGS) \
 	-ffreestanding \
 	-fno-builtin \
 	-fno-stack-protector \
