@@ -54,6 +54,13 @@ ARCH_CFLAGS :=
 ARCH_LDFLAGS :=
 endif
 
+# Keep PT_LOAD segments aligned to small pages instead of the default
+# maximum page size set by the linker. This avoids padding the
+# trusted-loader and trampoline ELF images with unused alignment gaps.
+# GNU ld: https://sourceware.org/binutils/docs/ld/Options.html
+# See: -z max-page-size=value
+ARCH_LDFLAGS += -z max-page-size=0x1000
+
 export CC
 export LD
 export AR
