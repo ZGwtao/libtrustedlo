@@ -18,11 +18,10 @@
 #define LOOKUP_DEPTH_MICROKIT (MK_CAP_BITS)
 #define LOOKUP_DEPTH_DELEGATION (seL4_WordBits - ROOT_CAP_BITS - MK_CAP_BITS)
 
-/*
- * Delegatee root slots 48..63 contain the delegation CNodes for
- * delegators 0..15.
- */
-#define DELEGATION_CNODE_ROOT_BASE (48)
+/* Delegatee root CNode slot where the tool places the first delegator. */
+#ifndef DELEGATION_CNODE_ROOT_BASE
+#define DELEGATION_CNODE_ROOT_BASE (32)
+#endif
 
 /*
  * Delegation CNode layout.

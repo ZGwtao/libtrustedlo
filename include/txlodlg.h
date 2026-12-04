@@ -36,7 +36,9 @@ typedef enum {
     DLG_RESOURCE_IOPORT = 4,
 } dlg_resource_kind_t;
 
+#ifndef DLG_MAX_DELEGATORS
 #define DLG_MAX_DELEGATORS 16
+#endif
 #define DLG_HEADER_SIZE 16
 #define DLG_RESOURCE_SIZE sizeof(dlg_resource_t)
 #define DLG_DELEGATOR_HEADER_SIZE sizeof(dlg_delegator_t)
