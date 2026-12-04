@@ -376,6 +376,42 @@ mktxlo_fill_client_args(const txlo_info_t *info, const trustedlo_ctxt_t *context
     return seL4_NoError;
 }
 
+#if TXLO_PANCAKE
+void ffimktxlo_self_load_finish(unsigned char *c, long result, unsigned char *a, long alen)
+{
+    void *txlo_info;
+    trustedlo_ctxt_t *context;
+    uintptr_t trampo_elf;
+    uintptr_t tramp_entry;
+    trampoline_args_t *trampo_args;
+    client_args_t *client_args;
+
+    (void)c;
+    (void)a;
+    (void)alen;
+
+    if (result != seL4_NoError) {
+        microkit_dbg_puts("libtrustedlo: Pancake payload load failed: ");
+        microkit_dbg_put32((uint32_t)result);
+        microkit_dbg_puts("\n");
+        return;
+    }
+
+    txlo_info = (void *)tsldr_vm_layout.loader_metadata.base;
+    context = (trustedlo_ctxt_t *)tsldr_vm_layout.loader_context.base;
+    trampo_elf = tsldr_vm_layout.trampoline_image.base;
+    trampo_args = (trampoline_args_t *)tsldr_vm_layout.trampoline_args.base;
+    client_args = (client_args_t *)((unsigned char *)trampo_args + sizeof(trampoline_args_t));
+
+    TRY_OR_RETURN_VOID(mktxlo_fill_tramp_args(context, trampo_args));
+    TRY_OR_RETURN_VOID(mktxlo_fill_client_args(txlo_info, context, client_args));
+
+    tramp_entry = ((Elf64_Ehdr *)trampo_elf)->e_entry;
+    mktxlo_jumpto((void *)TSLDR_VM_TRAMPOLINE_STACK_END,
+                  (entry_fn_t)tramp_entry, trampo_args);
+}
+#endif
+
 void mktxlo_self_load_entry(void)
 {
     void *txlo_info = (void *)tsldr_vm_layout.loader_metadata.base;
