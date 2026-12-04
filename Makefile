@@ -15,6 +15,7 @@ LLVM ?= 1
 # Build the loader with the CakeML Pancake compiler when requested.
 # See https://github.com/CakeML/cakeml/blob/pan_howto/pancake/how-to.md
 TXLO_PANCAKE ?= 0
+TXLO_PROFILE ?= 0
 PANCAKE_COMPILER ?= cake
 PANCAKE_CPP ?= cpp
 
@@ -148,6 +149,7 @@ LIB_OBJECTS := \
 LIB_CFLAGS := \
 	$(ARCH_CFLAGS) \
 	-DTXLO_PANCAKE=$(TXLO_PANCAKE) \
+	-DTXLO_PROFILE=$(TXLO_PROFILE) \
 	$(TXLO_EXTRA_CFLAGS) \
 	-ffreestanding \
 	-fno-builtin \
@@ -245,6 +247,9 @@ $(LIB_BUILD_DIR):
 $(LIB_BUILD_DIR)/%.o: $(LIB_SRC_DIR)/%.c  $(VM_LAYOUT_HEADER)
 	@mkdir -p $(dir $@)
 	$(CC) $(LIB_CFLAGS) -c $< -o $@
+
+$(LIB_BUILD_DIR)/trustedlo_cfuncs.o $(LIB_BUILD_DIR)/xrt.o: \
+	$(LIBTRUSTEDLO_PATH)/include/txloprofile.h
 
 $(LIB_BUILD_DIR)/%.o: $(TSLDR_MEM_DIR)/%.S
 	@mkdir -p $(dir $@)
