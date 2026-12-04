@@ -4,6 +4,9 @@
  * SPDX-License-Identifier: BSD-2-Clause
  */
 
+#define TXLO_PANCAKE_SOURCE
+#include "txloprofile.h"
+
 /* trustedlo_ctxt_t monitor-initialised fields. */
 #define CTXT_SWITCH_COUNT_OFFSET 8
 
@@ -359,18 +362,33 @@ fun mktxlo_context_refresh(1 info, 1 context, 1 request)
     if (result != 0) {
         return result;
     }
+#if TXLO_PROFILE
+    @mktxlo_profile_mark(TXLO_MARK_CONTEXT_PARSED, 0, 0, 0);
+#endif
 
     result = mktxlo_context_reconcile_mappings(info, context, request);
     if (result != 0) {
         return result;
     }
+#if TXLO_PROFILE
+    @mktxlo_profile_mark(TXLO_MARK_CONTEXT_RECONCILED, 0, 0, 0);
+#endif
 
     result = mktxlo_xrt_populate(context, info, request);
     if (result != 0) {
         return result;
     }
+#if TXLO_PROFILE
+    @mktxlo_profile_mark(TXLO_MARK_CONTEXT_POPULATED, 0, 0, 0);
+#endif
     mktxlo_context_revoke(context, info);
+#if TXLO_PROFILE
+    @mktxlo_profile_mark(TXLO_MARK_CONTEXT_REVOKED, 0, 0, 0);
+#endif
     mktxlo_context_restore(context, info);
+#if TXLO_PROFILE
+    @mktxlo_profile_mark(TXLO_MARK_CONTEXT_RESTORED, 0, 0, 0);
+#endif
     mktxlo_cap_deprivilege();
     return 0;
 }
