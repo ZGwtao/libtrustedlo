@@ -124,13 +124,28 @@ inline fun mktxlo_elf_find_symtab_symbol(1 elf, 1 symoff, 1 symsz,
                                          1 strtab, 1 name, 1 name_len)
 {
     var sym_offset = 0;
+    var first_byte = 0;
+    var candidate_byte = 0;
+
+    if (name_len == 0) {
+        return 0;
+    }
+
+    !ld8 first_byte, name;
+
     while (sym_offset < symsz) {
         var symbol = mktxlo_elf_symtab_symbol(elf, symoff, sym_offset);
         var sym_name = mktxlo_elf_symbol_name(elf + strtab, symbol);
-        var equal = mktxlo_elf_name_equal(sym_name, name, name_len);
-        if (equal != 0) {
-            return mktxlo_elf_symbol_value(symbol);
+        !ld8 candidate_byte, sym_name;
+
+        if (candidate_byte == first_byte) {
+            var equal = mktxlo_elf_name_equal(sym_name, name, name_len);
+
+            if (equal != 0) {
+                return mktxlo_elf_symbol_value(symbol);
+            }
         }
+
         sym_offset = sym_offset + ELF_SYM_SIZE;
     }
     return 0;

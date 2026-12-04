@@ -177,6 +177,10 @@ mktxlo_elf_find_symbol(Elf64_Ehdr *ehdr, const char *name, uint16_t name_len)
         for (uint64_t j = 0; j < count; ++j) {
             const char *sym_name = strtab + symtab[j].st_name;
 
+            if (name_len != 0 && sym_name[0] != name[0]) {
+                continue;
+            }
+
             if (tsldr_miscutil_strlen(sym_name) == name_len &&
                 tsldr_miscutil_memcmp((const unsigned char *)sym_name,
                                       (const unsigned char *)name,
