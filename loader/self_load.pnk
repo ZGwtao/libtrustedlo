@@ -5,6 +5,8 @@
  */
 
 #include "pancake_args.h"
+#define TXLO_PANCAKE_SOURCE
+#include "txloprofile.h"
 
 #define PROTOCON_IMAGE_MAGIC       1346586957
 
@@ -77,10 +79,18 @@ fun mktxlo_self_load_entry_pancake()
         r = mktxlo_payload_check_elf_magic(trampo_image);
     }
     if (r == 0) {
+#if TXLO_PROFILE
+        @mktxlo_profile_mark(TXLO_MARK_VALIDATED, 0, 0, 0);
+#endif
         var txlo_info = pancake_arg(PNK_ARG_TXLO_INFO);
         var context = pancake_arg(PNK_ARG_CONTEXT);
         var xrt_req = pancake_arg(PNK_ARG_XRT_REQ);
         r = mktxlo_context_switch(txlo_info, context, xrt_req);
+#if TXLO_PROFILE
+        if (r == 0) {
+            @mktxlo_profile_mark(TXLO_MARK_CONTEXT, 0, 0, 0);
+        }
+#endif
     }
 
     if (r == 0) {
@@ -92,10 +102,20 @@ fun mktxlo_self_load_entry_pancake()
         !ldw client_elf_size, client_image + PROTOCON_ELF_SIZE_OFFSET;
         r = mktxlo_payload_load(client_elf, client_elf_size, client_prog_base,
                                 client_prog_vaddr, client_prog_size);
+#if TXLO_PROFILE
+        if (r == 0) {
+            @mktxlo_profile_mark(TXLO_MARK_PAYLOAD, 0, 0, 0);
+        }
+#endif
     }
 
     if (r == 0) {
         r = mktxlo_client_patch_symbols(client_image);
+#if TXLO_PROFILE
+        if (r == 0) {
+            @mktxlo_profile_mark(TXLO_MARK_SYMBOLS, 0, 0, 0);
+        }
+#endif
     }
 
     if (r == 0) {
@@ -105,6 +125,11 @@ fun mktxlo_self_load_entry_pancake()
         var trampo_prog_size = pancake_arg(PNK_ARG_TRAMPO_PROG_SIZE);
         r = mktxlo_payload_load(trampo_image, trampo_image_size, trampo_prog_base,
                                 trampo_prog_vaddr, trampo_prog_size);
+#if TXLO_PROFILE
+        if (r == 0) {
+            @mktxlo_profile_mark(TXLO_MARK_TRAMPOLINE, 0, 0, 0);
+        }
+#endif
     }
     @mktxlo_self_load_finish(0, r, 0, 0);
     return 0;

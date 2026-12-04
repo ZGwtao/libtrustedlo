@@ -49,6 +49,16 @@ void txlo_profile_mark(unsigned int stage)
 #endif
 }
 
+#if TXLO_PANCAKE && TXLO_PROFILE
+void ffimktxlo_profile_mark(unsigned char *stage, long arg, unsigned char *a, long alen)
+{
+    (void)arg;
+    (void)a;
+    (void)alen;
+    txlo_profile_mark((unsigned int)(uintptr_t)stage);
+}
+#endif
+
 static inline Elf64_Ehdr *mktxlo_client_image_elf(uintptr_t image)
 {
     protocon_image_header_t *header = (protocon_image_header_t *)image;
@@ -453,6 +463,7 @@ void ffimktxlo_self_load_finish(unsigned char *c, long result, unsigned char *a,
 
     TRY_OR_RETURN_VOID(mktxlo_fill_tramp_args(context, trampo_args));
     TRY_OR_RETURN_VOID(mktxlo_fill_client_args(txlo_info, context, client_args));
+    TXLO_MARK(TXLO_MARK_READY);
 
     tramp_entry = ((Elf64_Ehdr *)trampo_elf)->e_entry;
     mktxlo_jumpto((void *)TSLDR_VM_TRAMPOLINE_STACK_END,
