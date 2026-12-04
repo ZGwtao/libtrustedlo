@@ -12,6 +12,11 @@ MICROKIT_CONFIG ?= debug
 CPU ?= cortex-a53
 TARGET ?= aarch64-none-elf
 LLVM ?= 1
+# Build the loader with the CakeML Pancake compiler when requested.
+# See https://github.com/CakeML/cakeml/blob/pan_howto/pancake/how-to.md
+TXLO_PANCAKE ?= 0
+PANCAKE_COMPILER ?= cake
+PANCAKE_CPP ?= cpp
 
 ifeq ($(filter $(STYLE_GOALS),$(MAKECMDGOALS)),)
 ifndef MICROKIT_SDK
@@ -73,6 +78,28 @@ export LIBTRUSTEDLO_PATH
 LIB_BUILD_DIR := $(BUILD_DIR)/libtrustedlo
 CFG_GEN_DIR := $(LIB_BUILD_DIR)/generated
 
+ifeq ($(TXLO_PANCAKE),1)
+ifneq ($(findstring aarch64,$(TARGET)),)
+PANCAKE_TARGET := arm8
+else ifneq ($(findstring x86_64,$(TARGET)),)
+PANCAKE_TARGET := x64
+else
+$(error Unsupported Pancake target for TARGET=$(TARGET))
+endif
+
+PANCAKE_FLAGS := --pancake --target=$(PANCAKE_TARGET) --main_return=true
+PNK_ARGS_HDR := $(LIBTRUSTEDLO_PATH)/loader/pancake_args.h
+PNK_MEM_SRC := $(LIBTRUSTEDLO_PATH)/src/pancake/memory.pnk
+PNK_ELF_SRC := $(LIBTRUSTEDLO_PATH)/src/pancake/elf_load.pnk
+PNK_CLIENT_SRC := $(LIBTRUSTEDLO_PATH)/src/pancake/client_load.pnk
+PNK_CONTEXT_SRC := $(LIBTRUSTEDLO_PATH)/src/pancake/context_switch.pnk
+PNK_XRT_SRC := $(LIBTRUSTEDLO_PATH)/src/pancake/xrt.pnk
+PANCAKE_SELF_LOAD_SRC := $(LIBTRUSTEDLO_PATH)/loader/self_load.pnk
+PANCAKE_SELF_LOAD_PREP := $(LIB_BUILD_DIR)/self_load_pancake.pnk
+PANCAKE_SELF_LOAD_ASM := $(LIB_BUILD_DIR)/self_load_pancake.S
+PANCAKE_SELF_LOAD_OBJ := $(LIB_BUILD_DIR)/self_load_pancake.o
+endif
+
 ifeq ($(findstring aarch64,$(TARGET)),aarch64)
 TSLDR_MEM_ARCH := aarch64
 else ifeq ($(findstring x86_64,$(TARGET)),x86_64)
@@ -104,6 +131,10 @@ LIB_SOURCES := \
 	memory.c \
 	mktsymb.c
 
+ifeq ($(TXLO_PANCAKE),1)
+LIB_SOURCES += caputil_ffi.c
+endif
+
 LIB_OBJECTS := \
 	$(patsubst %.c,$(LIB_BUILD_DIR)/%.o,$(LIB_SOURCES))
 
@@ -116,6 +147,7 @@ LIB_OBJECTS := \
 #
 LIB_CFLAGS := \
 	$(ARCH_CFLAGS) \
+	-DTXLO_PANCAKE=$(TXLO_PANCAKE) \
 	$(TXLO_EXTRA_CFLAGS) \
 	-ffreestanding \
 	-fno-builtin \
@@ -217,6 +249,20 @@ $(LIB_BUILD_DIR)/%.o: $(LIB_SRC_DIR)/%.c  $(VM_LAYOUT_HEADER)
 $(LIB_BUILD_DIR)/%.o: $(TSLDR_MEM_DIR)/%.S
 	@mkdir -p $(dir $@)
 	$(CC) $(ARCH_CFLAGS) -I$(TSLDR_MEM_DIR) -c $< -o $@
+
+ifeq ($(TXLO_PANCAKE),1)
+$(PANCAKE_SELF_LOAD_PREP): $(PANCAKE_SELF_LOAD_SRC) $(PNK_ARGS_HDR) $(PNK_MEM_SRC) $(PNK_ELF_SRC) $(PNK_CLIENT_SRC) $(PNK_XRT_SRC) $(PNK_CONTEXT_SRC) | $(LIB_BUILD_DIR)
+	$(PANCAKE_CPP) -P -I$(LIBTRUSTEDLO_PATH)/loader \
+		-include $(PNK_MEM_SRC) -include $(PNK_ELF_SRC) \
+		-include $(PNK_CLIENT_SRC) -include $(PNK_XRT_SRC) \
+		-include $(PNK_CONTEXT_SRC) $< > $@
+
+$(PANCAKE_SELF_LOAD_ASM): $(PANCAKE_SELF_LOAD_PREP)
+	$(PANCAKE_COMPILER) $(PANCAKE_FLAGS) < $< > $@
+
+$(PANCAKE_SELF_LOAD_OBJ): $(PANCAKE_SELF_LOAD_ASM)
+	$(CC) $(ARCH_CFLAGS) -c $< -o $@
+endif
 
 $(LIBTRUSTEDLO): $(LIB_OBJECTS) $(TSLDR_MEM_OBJS)
 	@mkdir -p $(dir $@)

@@ -1,0 +1,116 @@
+/*
+ * SPDX-FileCopyrightText: 2026 UNSW
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+#include "pancake_args.h"
+
+#define PROTOCON_IMAGE_MAGIC       1346586957
+
+inline fun pancake_arg(1 index)
+{
+    var value = lds 1 (@base + index * @biw);
+    return value;
+}
+
+fun mktxlo_client_image_check_magic(1 image)
+{
+    var error = -1;
+    /* Check payload image magic */
+    var magic = 0;
+    !ld32 magic, image;
+    if (magic != PROTOCON_IMAGE_MAGIC) {
+        return error;
+    }
+    return 0;
+}
+
+fun mktxlo_payload_check_mktsymb(1 mktsymb)
+{
+    var magic_addr = pancake_arg(PNK_ARG_MKS_MAGIC);
+    return mktxlo_memcmp(mktsymb, magic_addr, MKS_MAGIC_SIZE);
+}
+
+fun mktxlo_payload_check_elf_magic(1 elf)
+{
+    var magic_addr = pancake_arg(PNK_ARG_ELF_MAGIC);
+    return mktxlo_memcmp(elf, magic_addr, ELF_MAGIC_SIZE);
+}
+
+fun mktxlo_client_image_check_integrity(1 image)
+{
+
+    var r = mktxlo_client_image_check_magic(image);
+    if (r != 0) {
+        return r;
+    }
+
+    /* Check Microkit Symbol magic */
+    var mktsymb = mktxlo_client_image_mktsymb(image);
+
+    r = mktxlo_payload_check_mktsymb(mktsymb);
+    if (r != 0) {
+        return r;
+    }
+
+    /* Check executable's magic */
+    var elf = mktxlo_client_image_elf(image);
+
+    r = mktxlo_payload_check_elf_magic(elf);
+    if (r != 0) {
+        return r;
+    }
+
+    return 0;
+}
+
+fun mktxlo_self_load_entry_pancake()
+{
+    var client_image = pancake_arg(PNK_ARG_CLIENT_IMAGE);
+    var trampo_image = pancake_arg(PNK_ARG_TRAMPO_IMAGE);
+
+    var r =
+        mktxlo_client_image_check_integrity(client_image);
+    /* If r != 0, ffi stops going into the C self-ld */
+    if (r == 0) {
+        r = mktxlo_payload_check_elf_magic(trampo_image);
+    }
+    if (r == 0) {
+        var txlo_info = pancake_arg(PNK_ARG_TXLO_INFO);
+        var context = pancake_arg(PNK_ARG_CONTEXT);
+        var xrt_req = pancake_arg(PNK_ARG_XRT_REQ);
+        r = mktxlo_context_switch(txlo_info, context, xrt_req);
+    }
+
+    if (r == 0) {
+        var client_elf = mktxlo_client_image_elf(client_image);
+        var client_elf_size = 0;
+        var client_prog_base = pancake_arg(PNK_ARG_CLIENT_PROG_BASE);
+        var client_prog_vaddr = pancake_arg(PNK_ARG_CLIENT_PROG_VADDR);
+        var client_prog_size = pancake_arg(PNK_ARG_CLIENT_PROG_SIZE);
+        !ldw client_elf_size, client_image + PROTOCON_ELF_SIZE_OFFSET;
+        r = mktxlo_payload_load(client_elf, client_elf_size, client_prog_base,
+                                client_prog_vaddr, client_prog_size);
+    }
+
+    if (r == 0) {
+        r = mktxlo_client_patch_symbols(client_image);
+    }
+
+    if (r == 0) {
+        var trampo_image_size = pancake_arg(PNK_ARG_TRAMPO_IMAGE_SIZE);
+        var trampo_prog_base = pancake_arg(PNK_ARG_TRAMPO_PROG_BASE);
+        var trampo_prog_vaddr = pancake_arg(PNK_ARG_TRAMPO_PROG_VADDR);
+        var trampo_prog_size = pancake_arg(PNK_ARG_TRAMPO_PROG_SIZE);
+        r = mktxlo_payload_load(trampo_image, trampo_image_size, trampo_prog_base,
+                                trampo_prog_vaddr, trampo_prog_size);
+    }
+    @mktxlo_self_load_finish(0, r, 0, 0);
+    return 0;
+}
+
+fun main()
+{
+    return mktxlo_self_load_entry_pancake();
+}
