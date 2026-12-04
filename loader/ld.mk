@@ -33,6 +33,7 @@ MISC_OBJS := \
 
 TSLDR_LD_CFLAGS := \
 	$(ARCH_CFLAGS) \
+	-DTXLO_PROFILE=$(TXLO_PROFILE) \
 	-ffreestanding \
 	-fno-builtin \
 	-fno-stack-protector \
@@ -67,7 +68,7 @@ TSLDR_LD_LDFLAGS := \
 
 loader: $(TSLDR_LD_ELF)
 
-$(TSLDR_LD_OBJS): $(TSLDR_LD_SRC) $(VM_LAYOUT_HEADER) | $(LIB_BUILD_DIR)
+$(TSLDR_LD_OBJS): $(TSLDR_LD_SRC) $(VM_LAYOUT_HEADER) $(LIBTRUSTEDLO_PATH)/include/txloprofile.h | $(LIB_BUILD_DIR)
 	$(CC) $(TSLDR_LD_CFLAGS) \
 		-ffunction-sections \
 		-fdata-sections \

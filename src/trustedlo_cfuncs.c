@@ -10,6 +10,44 @@
 #include <libtrustedlo.h>
 #include <tsldr_vm_layout.h>
 #include <memory.h>
+#include <txloprofile.h>
+
+_Static_assert(sizeof(txlo_profile_t) <= TSLDR_VM_LOADER_PROGRAM_SIZE,
+               "profiling record exceeds loader program mapping");
+
+void txlo_profile_mark(unsigned int stage)
+{
+#if TXLO_PROFILE
+    volatile txlo_profile_t *profile;
+    uint64_t cycles;
+
+    if (stage >= TXLO_MARK_COUNT) {
+        return;
+    }
+
+#if defined(CONFIG_ARCH_AARCH64)
+    __asm__ volatile("isb; mrs %0, pmccntr_el0" : "=r"(cycles) :: "memory");
+#elif defined(CONFIG_ARCH_X86_64)
+    uint32_t low;
+    uint32_t high;
+    __asm__ volatile("lfence; rdtsc; lfence" : "=a"(low), "=d"(high) :: "memory");
+    cycles = ((uint64_t)high << 32) | low;
+#else
+#error "Unsupported trusted loader profiling architecture"
+#endif
+
+    profile = (volatile txlo_profile_t *)(tsldr_vm_layout.loader_program.base +
+                                          tsldr_vm_layout.loader_program.size -
+                                          sizeof(txlo_profile_t));
+    if (stage == TXLO_MARK_BEGIN) {
+        profile->magic = TXLO_PROFILE_MAGIC;
+    }
+
+    profile->marks[stage] = cycles;
+#else
+    (void)stage;
+#endif
+}
 
 static inline Elf64_Ehdr *mktxlo_client_image_elf(uintptr_t image)
 {
@@ -239,7 +277,9 @@ static inline seL4_Error mktxlo_client_image_load(uintptr_t image)
                                             (void *)tsldr_vm_layout.container_program.base,
                                             tsldr_vm_layout.container_program.base,
                                             tsldr_vm_layout.container_program.size));
+    TXLO_MARK(TXLO_MARK_PAYLOAD);
     TRY_OR_RETURN_ERROR(mktxlo_client_patch_symbols(image));
+    TXLO_MARK(TXLO_MARK_SYMBOLS);
 
     return seL4_NoError;
 }
@@ -247,12 +287,14 @@ static inline seL4_Error mktxlo_client_image_load(uintptr_t image)
 static inline seL4_Error mktxlo_enforce_pola(trustedlo_ctxt_t *context, void *txlo_info)
 {
     mktxlo_revoke_caps(context, txlo_info);
+    TXLO_MARK(TXLO_MARK_CONTEXT_REVOKED);
 
     /* if this is not a first-time execution, restore the access rights distribution to the default
      * state */
     /* once the PD is restored to a default state, we can populate the rights with the information
      * provided above */
     mktxlo_restore_caps(context, txlo_info);
+    TXLO_MARK(TXLO_MARK_CONTEXT_RESTORED);
 
     return seL4_NoError;
 }
@@ -261,6 +303,7 @@ static inline seL4_Error
 mktxlo_context_refresh(void *txlo_info, trustedlo_ctxt_t *context, void *xrt_req_header)
 {
     TRY_OR_RETURN_ERROR(mktxlo_parse_requst(xrt_req_header));
+    TXLO_MARK(TXLO_MARK_CONTEXT_PARSED);
 
     /* (really) populate allowed access rights */
     // we use this function to:
@@ -269,6 +312,7 @@ mktxlo_context_refresh(void *txlo_info, trustedlo_ctxt_t *context, void *xrt_req
     //  and update the whitelist for resources to keep for this round
     //  we then will remove the unnecessary resources based on the whitelist to filter resources
     TRY_OR_RETURN_ERROR(mktxlo_populate_req2ctxt(context, txlo_info, xrt_req_header));
+    TXLO_MARK(TXLO_MARK_CONTEXT_POPULATED);
 
     TRY_OR_RETURN_ERROR(mktxlo_enforce_pola(context, txlo_info));
 
@@ -432,8 +476,10 @@ void mktxlo_self_load_entry(void)
 
     TRY_OR_RETURN_VOID(mktxlo_client_image_check_integrity(client_elf));
     TRY_OR_RETURN_VOID(mktxlo_payload_check_integrity(trampo_elf));
+    TXLO_MARK(TXLO_MARK_VALIDATED);
 
     TRY_OR_RETURN_VOID(mktxlo_context_switch(txlo_info, context, xrt_req_header));
+    TXLO_MARK(TXLO_MARK_CONTEXT);
 
     TRY_OR_RETURN_VOID(mktxlo_client_image_load(client_elf));
     TRY_OR_RETURN_VOID(mktxlo_payload_load((const Elf64_Ehdr *)trampo_elf,
@@ -441,9 +487,11 @@ void mktxlo_self_load_entry(void)
                                            (void *)tsldr_vm_layout.trampoline_program.base,
                                            tsldr_vm_layout.trampoline_program.base,
                                            tsldr_vm_layout.trampoline_program.size));
+    TXLO_MARK(TXLO_MARK_TRAMPOLINE);
 
     TRY_OR_RETURN_VOID(mktxlo_fill_tramp_args(context, trampo_args));
     TRY_OR_RETURN_VOID(mktxlo_fill_client_args(txlo_info, context, client_args));
+    TXLO_MARK(TXLO_MARK_READY);
 
     /* ---- jump to trampoline's entry ---- */
 

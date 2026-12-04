@@ -5,6 +5,7 @@
  */
 
 #include <txloxrt.h>
+#include <txloprofile.h>
 #include <txlocap.h>
 #include <txlodlg.h>
 #include <miscutils.h>
@@ -331,6 +332,7 @@ seL4_Error trustedlo_xrt_util_populate_xrts(void *context, void *txlo_info, void
     /* Mappings are compact cookie lists, so reconcile them by identity first. */
     TRY_OR_RETURN_ERROR(
         trustedlo_xrt_util_reconcile_mappings(context, txlo_info, xrt_req_header));
+    TXLO_MARK(TXLO_MARK_CONTEXT_RECONCILED);
 
     xrt_entry_num = header->total_num;
     xrt_entry_list = (xrt_entry_t *)((char *)(header) + (header->serialised_offset));

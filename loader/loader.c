@@ -5,6 +5,7 @@
  */
 
 #include <libtrustedlo.h>
+#include <txloprofile.h>
 
 #if TXLO_PANCAKE
 #include <tsldr_vm_layout.h>
@@ -117,6 +118,7 @@ void mktxlo_self_load_entry_pancake(void)
 
 void loader_entry(void)
 {
+    TXLO_MARK(TXLO_MARK_BEGIN);
 #if TXLO_PANCAKE
     mktxlo_self_load_entry_pancake();
 #else
