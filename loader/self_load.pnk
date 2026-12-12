@@ -9,6 +9,7 @@
 #include "txloprofile.h"
 
 #define PROTOCON_IMAGE_MAGIC       1346586957
+#define PROTOCON_IMAGE_HEADER_SIZE 40
 
 inline fun pancake_arg(1 index)
 {
@@ -40,8 +41,53 @@ fun mktxlo_payload_check_elf_magic(1 elf)
     return mktxlo_memcmp(elf, magic_addr, ELF_MAGIC_SIZE);
 }
 
+fun mktxlo_image_ranges_valid(2 image, image_size)
+{
+    var mktsymb_offset = 0;
+    var mktsymb_size = 0;
+    var mktsymb_end = 0;
+    var elf_offset = 0;
+    var elf_size = 0;
+
+    if (image_size < PROTOCON_IMAGE_HEADER_SIZE) {
+        return 0;
+    }
+
+    !ldw mktsymb_offset, image + 8;
+    !ldw mktsymb_size, image + 16;
+    !ldw elf_offset, image + 24;
+    !ldw elf_size, image + 32;
+
+    if (mktsymb_offset < PROTOCON_IMAGE_HEADER_SIZE ||
+        mktsymb_size < MKS_MAGIC_SIZE) {
+        return 0;
+    }
+
+    if (mktsymb_offset > image_size ||
+        mktsymb_size > image_size - mktsymb_offset) {
+        return 0;
+    }
+
+    mktsymb_end = mktsymb_offset + mktsymb_size;
+    if (elf_offset < mktsymb_end || elf_size < ELF_MAGIC_SIZE) {
+        return 0;
+    }
+
+    if (elf_offset > image_size || elf_size > image_size - elf_offset) {
+        return 0;
+    }
+
+    return 1;
+}
+
 fun mktxlo_client_image_check_integrity(1 image)
 {
+    var image_size = pancake_arg(PNK_ARG_CLIENT_IMAGE_SIZE);
+
+    var ranges_valid = mktxlo_image_ranges_valid(image, image_size);
+    if (ranges_valid == 0) {
+        return -1;
+    }
 
     var r = mktxlo_client_image_check_magic(image);
     if (r != 0) {

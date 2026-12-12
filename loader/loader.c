@@ -94,16 +94,21 @@ void cml_clear(void)
 
 void mktxlo_self_load_entry_pancake(void)
 {
+    uintptr_t *args;
+    trustedlo_ctxt_t *context;
+
     pancake_init();
-    uintptr_t *args = (uintptr_t *)cml_heap;
+    args = (uintptr_t *)cml_heap;
+    context = (trustedlo_ctxt_t *)tsldr_vm_layout.loader_context.base;
 
     args[PNK_ARG_CLIENT_IMAGE] = tsldr_vm_layout.container_image.base;
+    args[PNK_ARG_CLIENT_IMAGE_SIZE] = context->container_image_size;
     args[PNK_ARG_TRAMPO_IMAGE] = tsldr_vm_layout.trampoline_image.base;
     args[PNK_ARG_MKS_MAGIC] = (uintptr_t)pnk_mktsymb_magic;
     args[PNK_ARG_ELF_MAGIC] = (uintptr_t)pnk_elf_magic;
     args[PNK_ARG_CLIENT_PROG_BASE] = tsldr_vm_layout.container_program.base;
     args[PNK_ARG_CLIENT_PROG_VADDR] = tsldr_vm_layout.container_program.base;
-    args[PNK_ARG_CLIENT_PROG_SIZE] = tsldr_vm_layout.container_program.size;
+    args[PNK_ARG_CLIENT_PROG_SIZE] = context->container_program_size;
     args[PNK_ARG_TRAMPO_PROG_BASE] = tsldr_vm_layout.trampoline_program.base;
     args[PNK_ARG_TRAMPO_PROG_VADDR] = tsldr_vm_layout.trampoline_program.base;
     args[PNK_ARG_TRAMPO_PROG_SIZE] = tsldr_vm_layout.trampoline_program.size;

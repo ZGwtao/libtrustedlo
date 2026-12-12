@@ -122,6 +122,10 @@ typedef struct trustedlo_ctxt {
         xrt_state_t mapping_state[MICROKIT_MAX_CHANNELS];
     } allowed_mappings;
 
+    /* Set by the Monitor for the selected Protocon before each load. */
+    uint64_t container_image_size;
+    uint64_t container_program_size;
+
 } trustedlo_ctxt_t;
 _Static_assert(sizeof(trustedlo_ctxt_t) <= 0x1000, "unexpected trustedlo_ctxt_t size");
 

@@ -198,6 +198,7 @@ def generate_header(
     page_size: int,
     vm_regions: list[dict[str, Any]],
     config_path: Path,
+    application_tiers: dict[str, tuple[int, int]],
 ) -> str:
     lines = [
         "/*",
@@ -220,6 +221,16 @@ def generate_header(
         "} tsldr_vm_region_t;",
         "",
     ]
+
+    for tier, (image_size, program_size) in application_tiers.items():
+        name = tier.upper()
+        lines.extend([
+            f"#define TSLDR_VM_TIER_{name}_IMAGE_SIZE \\",
+            f"    ((size_t)UINT64_C(0x{image_size:x}))",
+            f"#define TSLDR_VM_TIER_{name}_PROGRAM_SIZE \\",
+            f"    ((size_t)UINT64_C(0x{program_size:x}))",
+            "",
+        ])
 
     for region in vm_regions:
         name = region["name"]
@@ -368,6 +379,7 @@ def main() -> None:
 
     config_module = load_config(args.config)
     page_size, vm_regions = read_config(config_module)
+    application_tiers = config_module.APPLICATION_TIERS
 
     validate_regions(page_size, vm_regions)
 
@@ -384,6 +396,7 @@ def main() -> None:
             page_size=page_size,
             vm_regions=vm_regions,
             config_path=args.config,
+            application_tiers=application_tiers,
         )
 
         write_if_changed(

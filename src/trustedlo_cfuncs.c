@@ -172,9 +172,39 @@ static inline seL4_Error mktxlo_payload_check_integrity(uintptr_t elf)
     return seL4_NoError;
 }
 
-static inline seL4_Error mktxlo_client_image_check_integrity(uintptr_t image)
+static bool mktxlo_client_image_ranges_valid(const protocon_image_header_t *header,
+                                              size_t image_size)
+{
+    if (image_size < sizeof(*header) || header->mktsymb_offset < sizeof(*header)) {
+        return false;
+    }
+
+    if (header->mktsymb_offset > image_size ||
+        header->mktsymb_size > image_size - header->mktsymb_offset) {
+        return false;
+    }
+
+    if (header->mktsymb_size < sizeof(PROTOCON_MKTSYMB_MAGIC) - 1 ||
+        header->elf_offset < header->mktsymb_offset + header->mktsymb_size) {
+        return false;
+    }
+
+    if (header->elf_offset > image_size ||
+        header->elf_size > image_size - header->elf_offset) {
+        return false;
+    }
+
+    return header->elf_size >= SELFMAG;
+}
+
+static inline seL4_Error mktxlo_client_image_check_integrity(uintptr_t image,
+                                                              size_t image_size)
 {
     protocon_image_header_t *header = (protocon_image_header_t *)image;
+
+    if (!mktxlo_client_image_ranges_valid(header, image_size)) {
+        return -1;
+    }
 
     if (header->magic != PROTOCON_IMAGE_MAGIC) {
         TSLDR_DBG_PRINT(LIB_NAME_MACRO);
@@ -277,7 +307,7 @@ static inline seL4_Error mktxlo_client_patch_symbols(uintptr_t image)
     return seL4_NoError;
 }
 
-static inline seL4_Error mktxlo_client_image_load(uintptr_t image)
+static inline seL4_Error mktxlo_client_image_load(uintptr_t image, size_t program_size)
 {
     protocon_image_header_t *header = (protocon_image_header_t *)image;
     Elf64_Ehdr *ehdr = mktxlo_client_image_elf(image);
@@ -286,7 +316,7 @@ static inline seL4_Error mktxlo_client_image_load(uintptr_t image)
                                             header->elf_size,
                                             (void *)tsldr_vm_layout.container_program.base,
                                             tsldr_vm_layout.container_program.base,
-                                            tsldr_vm_layout.container_program.size));
+                                            program_size));
     TXLO_MARK(TXLO_MARK_PAYLOAD);
     TRY_OR_RETURN_ERROR(mktxlo_client_patch_symbols(image));
     TXLO_MARK(TXLO_MARK_SYMBOLS);
@@ -485,14 +515,15 @@ void mktxlo_self_load_entry(void)
     client_args_t *client_args =
         (client_args_t *)((unsigned char *)trampo_args + sizeof(trampoline_args_t));
 
-    TRY_OR_RETURN_VOID(mktxlo_client_image_check_integrity(client_elf));
+    TRY_OR_RETURN_VOID(mktxlo_client_image_check_integrity(client_elf,
+                                                            context->container_image_size));
     TRY_OR_RETURN_VOID(mktxlo_payload_check_integrity(trampo_elf));
     TXLO_MARK(TXLO_MARK_VALIDATED);
 
     TRY_OR_RETURN_VOID(mktxlo_context_switch(txlo_info, context, xrt_req_header));
     TXLO_MARK(TXLO_MARK_CONTEXT);
 
-    TRY_OR_RETURN_VOID(mktxlo_client_image_load(client_elf));
+    TRY_OR_RETURN_VOID(mktxlo_client_image_load(client_elf, context->container_program_size));
     TRY_OR_RETURN_VOID(mktxlo_payload_load((const Elf64_Ehdr *)trampo_elf,
                                            tsldr_vm_layout.trampoline_image.size,
                                            (void *)tsldr_vm_layout.trampoline_program.base,
